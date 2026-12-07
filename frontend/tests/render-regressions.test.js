@@ -54,6 +54,9 @@ function component(name, states = new Map()) {
     PageHead: ({ title }) => React.createElement('h1', null, title),
     Panel: ({ children }) => React.createElement('section', null, children),
     Kpi: ({ label, value }) => React.createElement('span', null, `${label}: ${value}`),
+    MetricCard: ({ label, value, sub }) => React.createElement('article', null, `${label}: ${value} ${sub}`),
+    TrendChart: () => null, DonutChart: () => null, ColumnChart: () => null, RankingBars: () => null, BarChart: () => null,
+    ProgressValue: () => null, pad2: (value) => String(value).padStart(2, '0'),
     Pill: ({ value }) => React.createElement('span', null, value),
     DataTable: ({ rows }) => React.createElement('div', null, rows.flat().map((cell, i) => React.createElement('span', { key: i }, cell)))
   };
@@ -69,6 +72,23 @@ test('Productivity renders its initial loading state without removed variables',
   const html = renderToStaticMarkup(React.createElement(component('Productivity')));
   assert.match(html, /Produtividade dos colaboradores/);
   assert.match(html, /Carregando/);
+});
+
+test('dashboard explains attendance-based productivity and separates absence records from employees', () => {
+  const summary = { productivityRate: 92.3, attendance: { present: 417, absences: 35, total: 452, employeesWithAbsences: 12 } };
+  const html = renderToStaticMarkup(React.createElement(component('OperationsDashboard', new Map([[0, summary], [1, false]]))));
+  assert.match(html, /Produtividade \(presença\): 92\.3%/);
+  assert.match(html, /417 presenças em 452 marcações no mês/);
+  assert.match(html, /Faltas na chamada: 35/);
+  assert.match(html, /12 colaboradores com falta no mês/);
+  assert.doesNotMatch(html, /Pendentes \/ Faltas|pendentes na chamada|Indice de desempenho/);
+});
+
+test('dashboard shows no attendance data without implying zero percent performance', () => {
+  const summary = { productivityRate: 0, attendance: { present: 0, absences: 0, total: 0, employeesWithAbsences: 0 } };
+  const html = renderToStaticMarkup(React.createElement(component('OperationsDashboard', new Map([[0, summary], [1, false]]))));
+  assert.match(html, /Produtividade \(presença\): —/);
+  assert.match(html, /Sem presenças ou faltas registradas no mês/);
 });
 
 test('Productivity renders loaded totals, criteria and OS details with correct pagination text', () => {

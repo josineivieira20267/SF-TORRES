@@ -439,7 +439,7 @@ function buildSummary({ workOrders, employees, occurrences, measurements, active
     return acc;
   }, {});
   const employeeByName = Object.fromEntries(employees.map((item) => [normalize(item.name), item]));
-  const callsByName = attendanceByName(attendanceRows);
+  const callsByName = attendanceByName(attendanceRows.filter((row) => String(row.date || '').startsWith(`${range.month}-`)));
   const memberEntries = workOrders.flatMap((order) => {
     const members = Array.isArray(order.teamMembers) ? order.teamMembers : [];
     return members.flatMap((name) => {
@@ -476,8 +476,9 @@ function buildSummary({ workOrders, employees, occurrences, measurements, active
   const finalOrders = workOrders.filter((order) => isFinalStatus(order.status));
   const totalAbsences = Object.values(callsByName).reduce((sum, item) => sum + item.absences, 0);
   const pendingCalls = productivity.reduce((sum, item) => sum + item.pending, 0);
-  const totalAttendances = productivity.reduce((sum, item) => sum + item.present + item.absences + item.pending, 0);
-  const productivityRate = totalAttendances ? Math.round((productivity.reduce((sum, item) => sum + item.present, 0) / totalAttendances) * 1000) / 10 : 0;
+  const totalPresent = Object.values(callsByName).reduce((sum, item) => sum + item.present, 0);
+  const totalAttendances = totalPresent + totalAbsences;
+  const productivityRate = totalAttendances ? Math.round((totalPresent / totalAttendances) * 1000) / 10 : 0;
   const openOccurrences = occurrences.filter((item) => !item.attendanceDate && !normalize(item.status).includes('resolvida') && !normalize(item.status).includes('aprovada'));
   const durations = workOrders.map(durationHours).filter((value) => value > 0);
   const avgDuration = durations.length ? durations.reduce((sum, value) => sum + value, 0) / durations.length : 0;
@@ -502,6 +503,12 @@ function buildSummary({ workOrders, employees, occurrences, measurements, active
     openOccurrences: openOccurrences.length,
     billedMonth: measurements.filter((item) => item.status === 'Fechada').reduce((sum, item) => sum + Number(item.total || 0), 0),
     productivityRate,
+    attendance: {
+      present: totalPresent,
+      absences: totalAbsences,
+      total: totalAttendances,
+      employeesWithAbsences: Object.values(callsByName).filter((item) => item.absences > 0).length
+    },
     avgDurationHours: avgDuration,
     charts: {
       status: [

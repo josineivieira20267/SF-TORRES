@@ -2653,8 +2653,7 @@ function OperationsDashboard() {
   const totalOrders = summary?.workOrders?.total || 0;
   const activeOrders = summary?.workOrders?.active || 0;
   const finalOrders = summary?.workOrders?.final || 0;
-  const pendingAndAbsences = summary?.workOrders?.pendingAndAbsences || 0;
-  const pendingCalls = summary?.workOrders?.pendingCalls || 0;
+  const attendance = summary?.attendance;
   const productivityRate = Number(summary?.productivityRate || 0);
   const avgDuration = Number(summary?.avgDurationHours || 0);
   const exportRows = [
@@ -2678,14 +2677,14 @@ function OperationsDashboard() {
       <PageHead title="Painel Corporativo" subtitle="Indicadores executivos das ordens de serviço, ocorrências e produtividade." ghostAction="Exportar" onGhostAction={() => downloadCsv('dashboard-operacional.csv', exportRows)} action="Atualizar agora" onAction={load} />
       <div className="toolbar">
         <div className="filter"><label>Periodo</label><input type="month" value={month} onChange={(event) => setMonth(event.target.value || currentMonthValue())} /></div>
-        <span className="spacer" /><span className="soft">Dados do mes filtrados no backend pela data programada da OS</span>
+        <span className="spacer" /><span className="soft">OS pela data programada; presenças e faltas pela data da chamada no mês selecionado</span>
       </div>
       <div className="metric-grid">
         <MetricCard icon="file" label="Total de OS" value={totalOrders} sub="100% do periodo" color="#4466E8" progress={100} />
         <MetricCard icon="pulse" label="Em execucao" value={activeOrders} sub={percentOfTotal(activeOrders)} color="#395BDB" progress={totalOrders ? activeOrders / totalOrders * 100 : 0} />
         <MetricCard icon="check" label="Finalizadas" value={finalOrders} sub={percentOfTotal(finalOrders)} color="#08A86B" progress={totalOrders ? finalOrders / totalOrders * 100 : 0} />
-        <MetricCard icon="clock" label="Pendentes / Faltas" value={pendingAndAbsences} sub={`${pendingCalls} pendentes na chamada`} color="#F29A1F" progress={totalOrders ? pendingAndAbsences / Math.max(totalOrders, pendingAndAbsences) * 100 : 0} />
-        <MetricCard icon="chart" label="Produtividade" value={`${productivityRate.toFixed(1)}%`} sub="Indice de desempenho" color="#7048E8" progress={productivityRate} />
+        <MetricCard icon="clock" label="Faltas na chamada" value={attendance?.absences ?? '—'} sub={attendance ? `${attendance.employeesWithAbsences} colaboradores com falta no mês` : 'Registros de falta por colaborador e dia'} color="#F29A1F" progress={attendance?.total ? attendance.absences / attendance.total * 100 : 0} />
+        <MetricCard icon="chart" label="Produtividade (presença)" value={attendance?.total ? `${productivityRate.toFixed(1)}%` : '—'} sub={attendance?.total ? `${attendance.present} presenças em ${attendance.total} marcações no mês` : 'Sem presenças ou faltas registradas no mês'} color="#7048E8" progress={productivityRate} />
         <MetricCard icon="clock" label="Tempo medio" value={formatDuration(avgDuration)} sub="Por OS finalizada" color="#2598B8" progress={Math.min((avgDuration / 8) * 100, 100)} />
       </div>
       <div className="dashboard-showcase">

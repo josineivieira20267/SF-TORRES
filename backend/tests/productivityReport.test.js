@@ -23,6 +23,46 @@ function dashboard(prisma = {}, database = false, db = {}) {
 const baseOrder = { date: '2026-09-01T10:00:00', client: 'OUTRO', teamMembers: ['Ana'], teamRoles: { Ana: ['Batedores'] } };
 const employees = [{ name: 'Ana', role: 'Batedor', team: 'Equipe' }];
 
+test('dashboard presence rate uses daily attendance instead of OS or role assignments', async () => {
+  const { routes } = dashboard({}, false, {
+    workOrders: Array.from({ length: 20 }, (_, i) => ({ ...baseOrder, id: String(i), date: '2026-12-01T10:00:00', teamRoles: { Ana: ['Batedores', 'Apoio'] } })),
+    employees,
+    employeeAttendances: [
+      ...Array.from({ length: 417 }, (_, i) => ({ employeeName: `Present ${i}`, date: '2026-12-01', status: 'Presente' })),
+      ...Array.from({ length: 35 }, (_, i) => ({ employeeName: `Absent ${i}`, date: '2026-12-01', status: 'Falta' }))
+    ]
+  });
+  let result;
+  await routes['/summary']({ query: { month: '2026-12' } }, { json: (payload) => { result = payload.data; } }, (error) => { throw error; });
+  assert.equal(result.productivityRate, 92.3);
+  assert.equal(result.attendance.present, 417);
+  assert.equal(result.attendance.absences, 35);
+  assert.equal(result.attendance.total, 452);
+  assert.equal(result.attendance.employeesWithAbsences, 35);
+});
+
+test('dashboard deduplicates employee-days, counts people separately and limits attendance to the month', async () => {
+  const { routes } = dashboard({}, false, { employeeAttendances: [
+    { employeeName: 'Ana', date: '2026-12-01', status: 'Falta' },
+    { employeeName: 'Ana', date: '2026-12-01', status: 'Falta' },
+    { employeeName: 'Ana', date: '2026-12-02', status: 'Falta' },
+    { employeeName: 'Bia', date: '2026-12-01', status: 'Presente' },
+    { employeeName: 'Bia', date: '2026-11-01', status: 'Falta' },
+    { employeeName: 'Caio', date: '2026-12-01', status: '' }
+  ] });
+  let result;
+  const res = { json: (payload) => { result = payload.data; } };
+  const fail = (error) => { throw error; };
+  await routes['/summary']({ query: { month: '2026-12' } }, res, fail);
+  assert.equal(result.productivityRate, 33.3);
+  assert.equal(result.attendance.absences, 2);
+  assert.equal(result.attendance.total, 3);
+  assert.equal(result.attendance.employeesWithAbsences, 1);
+  await routes['/summary']({ query: { month: '2026-10' } }, res, fail);
+  assert.equal(result.attendance.total, 0);
+  assert.equal(result.productivityRate, 0);
+});
+
 test('Michelin extras receive standard criteria without reducing the regular team share', () => {
   const { helpers, rules } = dashboard();
   const report = createProductivityReport({ employees: [], absences: { extra: 1 }, rules, helpers, query: { details: 'true' } });
