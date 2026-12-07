@@ -8,6 +8,7 @@ import './system.css';
 import stLogoTransparent from './assets/sf-torres-logo-transparent.png';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:3333';
+const employeeShiftOptions = ['COMERCIAL', '1 TURNO', '2 TURNO', 'ESTENDIDO EXPEDIÇÃO CENTRAL', 'ESTENDIDO EXPEDIÇÃO ARCON', 'TURNO ESTENDIDO', 'ESTENDIDO M.A'];
 
 const defaultSettings = {
   legalName: 'ST Serviços de Logística LTDA',
@@ -339,7 +340,7 @@ const crudConfigs = {
       ['Buscar', 'Nome, função, local...', 'input'],
       ['Função', ['Todas', 'AUXILIAR DE APOIO LOGISTICO', 'Líder'], 'select'],
       ['Local', ['Todos', 'SEMP TCL', 'ADF Logistica', 'Porto CSF', 'Patio 2', 'Patio 3'], 'select'],
-      ['Turno', ['Todos', 'Manhã', 'Tarde', 'Noite', 'Administrativo'], 'select'],
+      ['Turno', ['Todos', ...employeeShiftOptions], 'select'],
       ['Status', ['Todos', 'Ativo', 'Férias', 'Afastado'], 'select']
     ],
     columns: [
@@ -352,7 +353,7 @@ const crudConfigs = {
       ['code', 'Código', 'text', null, null, true],
       ['name', 'Nome', 'personName', null, null, true],
       ['role', 'Função', 'select', ['', 'AUXILIAR DE APOIO LOGISTICO', 'Líder'], null, true],
-      ['shift', 'Turno', 'uppercaseText'],
+      ['shift', 'Turno', 'select', ['', ...employeeShiftOptions]],
       ['location', 'Local', 'uppercaseText'],
       ['regime', 'Regime', 'select', ['', 'CLT', 'PJ', 'Temporário', 'Aprendiz', 'Estágio']],
       ['admissionDate', 'Admissão', 'date', null, null, true],
@@ -362,6 +363,7 @@ const crudConfigs = {
     beforeSave: (data) => ({
       ...data,
       name: formatPersonName(data.name),
+      shift: String(data.shift || '').trim(),
       role: normalize(data.role).includes('lider') ? 'Líder' : data.role
     })
   },
@@ -3009,10 +3011,10 @@ function LeaderAttendance({ notify, editable = true }) {
     load(dateValue, query);
   };
   const locationOptions = ['Todos', ...Array.from(new Set(employees.map((item) => item.location).filter((value) => value && value !== '-'))).sort((a, b) => String(a).localeCompare(String(b)))];
-  const shiftOptions = ['Todos', ...Array.from(new Set(employees.map((item) => item.shift).filter((value) => value && value !== '-'))).sort((a, b) => String(a).localeCompare(String(b)))];
+  const shiftOptions = ['Todos', ...Array.from(new Set(employees.map((item) => String(item.shift || '').trim()).filter((value) => value && value !== '-'))).sort((a, b) => String(a).localeCompare(String(b)))];
   const employeesByLocation = employees.filter((item) => (
     (locationFilter === 'Todos' || normalize(item.location) === normalize(locationFilter))
-    && (shiftFilter === 'Todos' || normalize(item.shift) === normalize(shiftFilter))
+    && (shiftFilter === 'Todos' || normalize(String(item.shift || '').trim()) === normalize(shiftFilter))
   ));
   const attendanceCounts = {
     marked: employeesByLocation.filter((item) => Boolean(item.status)).length,
@@ -4143,7 +4145,7 @@ function CrudScreen({ config, notify, beforeTable, editable = true }) {
       {!config.noToolbar && !config.toolbar && <div className="toolbar"><div className="filter"><label>Buscar</label><input value={q} onChange={(e) => changeSearch(e.target.value)} placeholder="Buscar..." /></div><span className="spacer" /><span className="soft">{total} registros</span></div>}
       {beforeTable}
       <div className="panel" style={{ overflow: 'hidden' }}><div className="panel-head"><h3>{panelTitle(config, total)}</h3>{config.panelActions && <div className="actions">{typeof config.panelActions === 'function' ? config.panelActions({ items: displayItems, load }) : config.panelActions}</div>}</div><div className="panel-body" style={{ padding: 0 }}><table className="dtbl"><thead><tr>{config.columns.map((c) => <th key={c.label} className={c.right ? 'right' : ''}>{c.label}</th>)}<th /></tr></thead><tbody>{loading ? <LoadingCell colSpan={config.columns.length + 1} /> : displayItems.map((item) => <tr key={item.id}>{config.columns.map((c) => <td key={c.label} className={`${c.mono ? 'mono' : ''} ${c.right ? 'right' : ''}`}>{c.render ? c.render(item) : item[c.key]}</td>)}<td className="right">{editable ? <><button className="btn btn-sm" onClick={() => setModal(item)}>Editar</button> <button className="btn btn-sm btn-danger" onClick={() => remove(item)}>Apagar</button></> : <span className="soft">Somente leitura</span>}</td></tr>)}</tbody></table><div className="pagination-bar"><span>{rangeStart}-{rangeEnd} de {total} registros</span><div><button className="btn btn-sm" disabled={!canPrev || loading} onClick={() => setPageOffset(Math.max(currentOffset - currentLimit, 0))}>Anterior</button><span className="soft">Pagina {currentPage} de {totalPages}</span><button className="btn btn-sm" disabled={!canNext || loading} onClick={() => setPageOffset(currentOffset + currentLimit)}>Proxima</button></div></div></div></div>
-      {modal && <Editor title={modal.id ? `Editar ${config.title}` : config.newLabel} fields={config.fields} initial={modal} onCancel={() => setModal(null)} onSave={save} />}
+      {modal && <Editor title={modal.id ? `Editar ${config.title}` : config.newLabel} fields={config.fields} initial={config.endpoint === '/api/employees' ? { ...modal, shift: String(modal.shift || '').trim() } : modal} onCancel={() => setModal(null)} onSave={save} />}
     </>
   );
 }
