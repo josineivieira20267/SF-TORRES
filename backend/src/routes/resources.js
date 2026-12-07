@@ -5,6 +5,7 @@ const { createController, buildWhere, normalize } = require('../utils/crud');
 const { createOverview } = require('../utils/operationOverview');
 const { readDb } = require('../db/jsonStore');
 const { dailyFilters, dailyJsonFilters } = require('../utils/dailyWorkOrders');
+const towerFilters = require('../utils/towerFilters');
 
 const router = express.Router();
 
@@ -266,6 +267,17 @@ const resources = {
 };
 
 router.use(requireAuth);
+
+router.get('/towerWorkOrders', createController('workOrders', workOrderSearchFields, 'workOrder', {
+  dateField: 'date',
+  filterKeys: [...workOrderFilterKeys, ...towerFilters.filterKeys],
+  applyPrismaWhere: (where, query, req) => towerFilters.columnFilters(applyWorkOrderPrismaWhere(where, query, req), query),
+  applyJsonFilters: (items, query, req) => towerFilters.jsonFilters(applyWorkOrderJsonFilters(items, query, req), query),
+  orderBy: towerFilters.orderBy,
+  sortJson: towerFilters.compare,
+  metaPrisma: (query, req) => workOrderMetaPrisma(Object.fromEntries(Object.entries(query).filter(([key]) => !towerFilters.filterKeys.includes(key))), req),
+  metaJson: (items, query, req) => workOrderMetaJson(items, Object.fromEntries(Object.entries(query).filter(([key]) => !towerFilters.filterKeys.includes(key))), req)
+}).list);
 
 // Compact option lists: no employee personal details or full customer records.
 for (const [route, collection, model, fields] of [

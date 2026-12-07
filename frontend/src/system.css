@@ -140,3 +140,10 @@
   .dash-grid,.triple-grid,.two-grid,.map-grid,.monthly-point-toolbar,.monthly-absence-list{grid-template-columns:1fr}
   .pagination-bar{align-items:flex-start;flex-direction:column}
 }
+.tower-table-scroll { overflow-x: auto; }
+.tower-table { min-width: 1550px; }
+.tower-table th { vertical-align: top; }
+.tower-sort { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 0 0 8px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; white-space: nowrap; }
+.tower-sort:hover { color: #1765c1; }
+.tower-table th input { box-sizing: border-box; width: 100%; min-width: 90px; max-width: 180px; padding: 6px 8px; border: 1px solid #ccd6e4; border-radius: 4px; background: #fff; color: #17365d; font: inherit; font-weight: 400; }
+.tower-table-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; }

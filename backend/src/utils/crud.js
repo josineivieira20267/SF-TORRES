@@ -37,7 +37,7 @@ function applyQuery(items, query, searchableFields, options = {}) {
     result = result.filter((item) => normalize(item[key]) === normalize(value));
   }
 
-  if (options.sortJson) result.sort(options.sortJson);
+  if (options.sortJson) result.sort((a, b) => options.sortJson(a, b, query));
   const total = result.length;
   const offset = Math.max(Number(query.offset || 0), 0);
   const limit = Math.min(Math.max(Number(query.limit || 100), 1), 500);
@@ -81,7 +81,7 @@ function createController(collection, searchableFields = ['name', 'code', 'descr
           const skip = Math.max(Number(req.query.offset || 0), 0);
           const take = Math.min(Math.max(Number(req.query.limit || 100), 1), 500);
           const [data, total] = await Promise.all([
-            prisma[prismaModel].findMany({ where, skip, take, orderBy: options.orderBy || [{ createdAt: 'desc' }, { id: 'desc' }], ...(options.select ? { select: options.select } : {}) }),
+            prisma[prismaModel].findMany({ where, skip, take, orderBy: (typeof options.orderBy === 'function' ? options.orderBy(req.query) : options.orderBy) || [{ createdAt: 'desc' }, { id: 'desc' }], ...(options.select ? { select: options.select } : {}) }),
             prisma[prismaModel].count({ where })
           ]);
           const extraMeta = options.metaPrisma ? await options.metaPrisma(req.query, req) : {};

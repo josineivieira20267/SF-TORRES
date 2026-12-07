@@ -2709,11 +2709,32 @@ function ListPagination({ offset, total, onChange, loading = false }) {
   </div></div>;
 }
 
+const towerColumns = [
+  ['number', 'OS'], ['client', 'Cliente'], ['progress', 'Percentual'], ['responsible', 'Responsável'],
+  ['equipment', 'Equipamento'], ['product', 'Produto'], ['service', 'Serviço'], ['carrier', 'Transportadora'],
+  ['date', 'Data programada'], ['operationStart', 'Início'], ['operationEnd', 'Término'], ['status', 'Status']
+];
+
+function TowerTable({ rows, loading, filters, setFilters, sort, setSort }) {
+  return <div className="tower-table-scroll"><table className="dtbl tower-table"><thead><tr>{towerColumns.map(([field, label]) => (
+    <th key={field} aria-sort={sort.field === field ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="tower-sort" onClick={() => setSort({ field, direction: sort.field === field && sort.direction === 'asc' ? 'desc' : 'asc' })} title={`Ordenar por ${label}`}>
+        {label} <span aria-hidden="true">{sort.field === field ? (sort.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
+      </button>
+      <input aria-label={`Filtrar ${label}`} type={field === 'progress' ? 'number' : ['date', 'operationStart', 'operationEnd'].includes(field) ? 'date' : 'search'} value={filters[field] || ''} onChange={(event) => setFilters((old) => ({ ...old, [field]: event.target.value }))} placeholder="Filtrar..." />
+    </th>
+  ))}</tr></thead><tbody>{loading ? <LoadingCell colSpan={towerColumns.length} /> : rows.length ? rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{displayValue(cell)}</td>)}</tr>) : <tr><td colSpan={towerColumns.length} className="soft">Nenhuma ordem encontrada para os filtros selecionados.</td></tr>}</tbody></table></div>;
+}
+
 function Tower() {
   const [statusFilter, setStatusFilter] = useState('Fila');
   const [month, setMonth] = useState(currentMonthValue());
+  const [columnFilters, setColumnFilters] = useState({});
+  const [sort, setSort] = useState({ field: 'date', direction: 'desc' });
+  const towerQuery = { statusGroup: statusFilter, overview: 'tower', sortBy: sort.field, sortDirection: sort.direction };
+  Object.entries(columnFilters).forEach(([field, value]) => { if (value) towerQuery[`column_${field}`] = value; });
   const { items: visible, meta, offset, setOffset, loading, error, load } = usePagedList(api,
-    workOrdersEndpoint(month, { statusGroup: statusFilter, overview: 'tower' }));
+    workOrdersEndpoint(month, towerQuery).replace('/api/workOrders', '/api/towerWorkOrders'));
   const { active = 0, done = 0, queue = 0, alerts: alertCount = 0 } = meta.totals || {};
   const assignTeam = async () => {
     const payload = await api(workOrdersEndpoint(month, { statusGroup: 'Aguardando', limit: 1 }));
@@ -2737,7 +2758,7 @@ function Tower() {
     dateTime(order.operationEnd),
     <Pill value={order.status} />
   ]);
-  return <><PageHead title="Torre Operacional" subtitle="Painel em tempo real das operações em andamento e fila de execução." ghostAction="Tempo real" onGhostAction={() => setStatusFilter((value) => value === 'Todos' ? 'Fila' : 'Todos')} action="Atualizar" onAction={() => load()} /><div className="toolbar"><div className="filter"><label>Período</label><input type="month" value={month} onChange={(event) => setMonth(event.target.value || currentMonthValue())} /></div><span className="spacer" /><span className="soft">Dados filtrados no banco pelo mês selecionado</span></div>{error ? <Panel title="Banco indisponível" padded actions={<button className="btn btn-sm btn-primary" onClick={() => load()}>Tentar novamente</button>}><p className="soft">{error}</p></Panel> : <><div className="kpi-grid"><Kpi icon="pulse" label="Operações ativas" value={active} delta="em campo agora" /><Kpi icon="clock" label="Na fila" value={queue} delta="próximas 24h" warning /><Kpi icon="check" label="Concluídas" value={done} delta="ordens no sistema" success /><Kpi icon="alert" label="Alertas" value={alertCount} delta="atenção da torre" danger /></div><Panel title="Fila de execução" actions={<><button className="btn btn-sm" onClick={() => setStatusFilter((value) => value === 'Todos' ? 'Fila' : 'Todos')}>{statusFilter === 'Todos' ? 'Ver fila' : 'Ver todas'}</button><button className="btn btn-sm btn-primary" disabled={loading} onClick={assignTeam}>Acionar equipe</button></>}><DataTable columns={['OS', 'Cliente', 'Percentual', 'Responsável', 'Equipamento', 'Produto', 'Serviço', 'Transportadora', 'Data programada', 'Início', 'Término', 'Status']} rows={rows} loading={loading} /><ListPagination offset={offset} total={meta.total} onChange={setOffset} loading={loading} /></Panel></>}</>;
+  return <><PageHead title="Torre Operacional" subtitle="Painel em tempo real das operações em andamento e fila de execução." ghostAction="Tempo real" onGhostAction={() => setStatusFilter((value) => value === 'Todos' ? 'Fila' : 'Todos')} action="Atualizar" onAction={() => load()} /><div className="toolbar"><div className="filter"><label>Período</label><input type="month" value={month} onChange={(event) => setMonth(event.target.value || currentMonthValue())} /></div><span className="spacer" /><span className="soft">Dados filtrados no banco pelo mês selecionado</span></div>{error ? <Panel title="Banco indisponível" padded actions={<button className="btn btn-sm btn-primary" onClick={() => load()}>Tentar novamente</button>}><p className="soft">{error}</p></Panel> : <><div className="kpi-grid"><Kpi icon="pulse" label="Operações ativas" value={active} delta="em campo agora" /><Kpi icon="clock" label="Na fila" value={queue} delta="próximas 24h" warning /><Kpi icon="check" label="Concluídas" value={done} delta="ordens no sistema" success /><Kpi icon="alert" label="Alertas" value={alertCount} delta="atenção da torre" danger /></div><Panel title="Fila de execução" actions={<><button className="btn btn-sm" onClick={() => setStatusFilter((value) => value === 'Todos' ? 'Fila' : 'Todos')}>{statusFilter === 'Todos' ? 'Ver fila' : 'Ver todas'}</button><button className="btn btn-sm btn-primary" disabled={loading} onClick={assignTeam}>Acionar equipe</button></>}><div className="tower-table-tools"><span className="soft">{meta.total || 0} ordens encontradas</span><button type="button" className="btn btn-sm" onClick={() => { setColumnFilters({}); setSort({ field: 'date', direction: 'desc' }); }}>Limpar filtros e ordem</button></div><TowerTable rows={rows} loading={loading} filters={columnFilters} setFilters={setColumnFilters} sort={sort} setSort={setSort} /><ListPagination offset={offset} total={meta.total} onChange={setOffset} loading={loading} /></Panel></>}</>;
 }
 
 function Schedules({ notify, editable = true }) {
