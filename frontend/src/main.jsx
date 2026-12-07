@@ -2932,6 +2932,7 @@ function LeaderAttendance({ notify, editable = true }) {
   const [monthValue, setMonthValue] = useState(currentMonthValue());
   const [query, setQuery] = useState('');
   const [locationFilter, setLocationFilter] = useState('Todos');
+  const [shiftFilter, setShiftFilter] = useState('Todos');
   const [mobileFilter, setMobileFilter] = useState('Todos');
   const [noteModal, setNoteModal] = useState(null);
   const [correctionModal, setCorrectionModal] = useState(null);
@@ -3008,9 +3009,11 @@ function LeaderAttendance({ notify, editable = true }) {
     load(dateValue, query);
   };
   const locationOptions = ['Todos', ...Array.from(new Set(employees.map((item) => item.location).filter((value) => value && value !== '-'))).sort((a, b) => String(a).localeCompare(String(b)))];
-  const employeesByLocation = locationFilter === 'Todos'
-    ? employees
-    : employees.filter((item) => normalize(item.location) === normalize(locationFilter));
+  const shiftOptions = ['Todos', ...Array.from(new Set(employees.map((item) => item.shift).filter((value) => value && value !== '-'))).sort((a, b) => String(a).localeCompare(String(b)))];
+  const employeesByLocation = employees.filter((item) => (
+    (locationFilter === 'Todos' || normalize(item.location) === normalize(locationFilter))
+    && (shiftFilter === 'Todos' || normalize(item.shift) === normalize(shiftFilter))
+  ));
   const attendanceCounts = {
     marked: employeesByLocation.filter((item) => Boolean(item.status)).length,
     present: employeesByLocation.filter((item) => normalize(item.status) === 'presente').length,
@@ -3189,6 +3192,7 @@ function LeaderAttendance({ notify, editable = true }) {
       <div className="toolbar">
         <div className="filter"><label>Data</label><input type="date" value={dateValue} onChange={(event) => setDateValue(event.target.value || localDateValue(new Date()))} /></div>
         <div className="filter"><label>Local</label><select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}>{locationOptions.map((location) => <option key={location}>{location}</option>)}</select></div>
+        <div className="filter"><label>Turno</label><select value={shiftFilter} onChange={(event) => setShiftFilter(event.target.value)}>{shiftOptions.map((shift) => <option key={shift}>{shift}</option>)}</select></div>
         <div className="filter grow"><label>Buscar colaborador</label><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Digite nome, função ou equipe..." /></div>
         <span className="spacer" />
         <span className="soft">{user.name || user.email || 'Lider'}</span>
